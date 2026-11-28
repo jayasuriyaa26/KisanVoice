@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KisanVoice – Voice-First Farming Assistant</title>
+  <style>
+    :root {
+      --primary: #1b5e20;
+      --primary-light: #2e7d32;
+      --accent: #f57c00;
+      --bg: #f4f7f2;
+      --card: #ffffff;
+      --text: #1c281e;
+      --muted: #5a6b5c;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { background: var(--bg); color: var(--text); display: flex; justify-content: center; min-height: 100vh; }
+    .app-shell { width: 100%; max-width: 480px; background: var(--card); min-height: 100vh; display: flex; flex-direction: column; box-shadow: 0 4px 24px rgba(0,0,0,0.08); }
+    
+    /* Header */
+    header { background: var(--primary); color: #fff; padding: 18px 20px; display: flex; justify-content: space-between; align-items: center; }
+    header h1 { font-size: 1.35rem; display: flex; align-items: center; gap: 8px; }
+    .badge { background: rgba(255,255,255,0.2); padding: 4px 10px; border-radius: 20px; font-size: 0.75rem; }
+
+    /* Language Selector */
+    .lang-bar { padding: 12px 16px; background: #e8f5e9; display: flex; gap: 8px; overflow-x: auto; border-bottom: 1px solid #c8e6c9; }
+    .lang-btn { flex: 1; padding: 10px 8px; border: 2px solid #a5d6a7; background: #fff; border-radius: 12px; font-weight: 600; font-size: 0.9rem; cursor: pointer; color: var(--primary); transition: 0.2s; }
+    .lang-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    /* Main Content */
+    main { flex: 1; padding: 20px 16px; display: flex; flex-direction: column; gap: 20px; }
+    
+    /* Mic Hero Section */
+    .mic-section { background: linear-gradient(145deg, #e8f5e9, #f1f8e9); border: 2px solid #c8e6c9; border-radius: 20px; padding: 24px 16px; text-align: center; }
+    .mic-prompt { font-size: 1.1rem; font-weight: 700; color: var(--primary); margin-bottom: 16px; }
+    .mic-btn { width: 92px; height: 92px; border-radius: 50%; border: none; background: var(--accent); color: #fff; font-size: 2.2rem; cursor: pointer; box-shadow: 0 6px 20px rgba(245, 124, 0, 0.4); transition: transform 0.2s; display: inline-flex; align-items: center; justify-content: center; }
+    .mic-btn:active { transform: scale(0.95); }
+    .mic-btn.listening { background: #d32f2f; animation: pulse 1.2s infinite; }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(211, 47, 47, 0.6); }
+      70% { box-shadow: 0 0 0 22px rgba(211, 47, 47, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(211, 47, 47, 0); }
+    }
+    .status-text { margin-top: 12px; font-size: 0.9rem; color: var(--muted); font-weight: 500; }
+
+    /* Response Box */
+    .response-card { background: #fff; border: 2px solid var(--primary-light); border-radius: 16px; padding: 16px; display: none; flex-direction: column; gap: 12px; }
+    .response-card.visible { display: flex; }
+    .query-bubble { background: #f1f8e9; padding: 10px 14px; border-radius: 12px; font-size: 0.9rem; color: var(--primary); font-weight: 600; }
+    .answer-text { font-size: 1rem; line-height: 1.5; color: var(--text); }
+    .speak-btn { background: var(--primary); color: #fff; border: none; padding: 12px; border-radius: 12px; font-size: 1rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
+
+    /* Quick Topic Cards */
+    .section-title { font-size: 0.95rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .topic-card { background: #fff; border: 1.5px solid #dce7dd; border-radius: 16px; padding: 16px 12px; text-align: center; cursor: pointer; transition: 0.2s; }
+    .topic-card:hover { border-color: var(--primary); background: #f9fbf9; }
+    .topic-icon { font-size: 2rem; margin-bottom: 8px; }
+    .topic-label { font-weight: 700; font-size: 0.95rem; color: var(--text); }
+
+    footer { text-align: center; padding: 12px; font-size: 0.8rem; color: var(--muted); border-top: 1px solid #eee; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header>
+      <h1>🌱 KisanVoice</h1>
+      <span class="badge">Voice-First AI</span>
+    </header>
+
+    <div class="lang-bar">
+      <button class="lang-btn active" onclick="setLang('ta-IN', this)">தமிழ்</button>
+      <button class="lang-btn" onclick="setLang('hi-IN', this)">हिंदी</button>
+      <button class="lang-btn" onclick="setLang('te-IN', this)">తెలుగు</button>
+      <button class="lang-btn" onclick="setLang('kn-IN', this)">ಕನ್ನಡ</button>
+    </div>
+
+    <main>
+      <div class="mic-section">
+        <div class="mic-prompt" id="promptLabel">பேச மைக்கை அழுத்தவும் (Tap & Speak)</div>
+        <button class="mic-btn" id="micBtn" onclick="toggleMic()">🎙️</button>
+        <div class="status-text" id="statusText">Ask about weather, crop disease, or market prices</div>
+      </div>
+
+      <div class="response-card" id="responseCard">
+        <div class="query-bubble" id="userQueryText">You asked: ...</div>
+        <div class="answer-text" id="botAnswerText">...</div>
+        <button class="speak-btn" onclick="speakCurrentAnswer()">🔊 Listen Again (கேட்கவும்)</button>
+      </div>
+
+      <div>
+        <div class="section-title" style="margin-bottom: 10px;">Quick Voice Topics (தொட்டு கேளுங்கள்)</div>
+        <div class="grid">
+          <div class="topic-card" onclick="triggerPreset('weather')">
+            <div class="topic-icon">🌦️</div>
+            <div class="topic-label" id="lbl-weather">வானிலை (Weather)</div>
+          </div>
+          <div class="topic-card" onclick="triggerPreset('disease')">
+            <div class="topic-icon">🍃</div>
+            <div class="topic-label" id="lbl-disease">பயிர் நோய் (Crop Disease)</div>
+          </div>
+          <div class="topic-card" onclick="triggerPreset('fertilizer')">
+            <div class="topic-icon">🧪</div>
+            <div class="topic-label" id="lbl-fertilizer">உரம் & நீர் (Fertilizer)</div>
+          </div>
+          <div class="topic-card" onclick="triggerPreset('market')">
+            <div class="topic-icon">💰</div>
+            <div class="topic-label" id="lbl-market">சந்தை விலை (Mandi Price)</div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer>Built for Bharat • No typing required • Just speak</footer>
+  </div>
+
+  <script>
+    let currentLang = 'ta-IN';
+    let lastAnswer = '';
+    let isListening = false;
+
+    const data = {
+      'ta-IN': {
+        prompt: 'பேச மைக்கை அழுத்தவும் (Tap & Speak)',
+        status: 'வானிலை, பயிர் நோய், உரம் அல்லது சந்தை விலை பற்றி கேளுங்கள்',
+        weatherQ: 'இன்றைய வானிலை என்ன?',
+        weatherA: 'இன்று உங்கள் பகுதியில் மிதமான வெப்பநிலை 31 டிகிரி செல்சியஸ் இருக்கும். மாலையில் லேசான மழைக்கு வாய்ப்புள்ளதால் உரம் இடுவதை நாளை காலைக்கு ஒத்திவைக்கவும்.',
+        diseaseQ: 'நெல் இலையில் மஞ்சள் புள்ளிகள் உள்ளன, என்ன செய்வது?',
+        diseaseA: 'இது இலைப்புள்ளி நோயாக இருக்கலாம். ஏக்கருக்கு 2 மில்லி வேப்ப எண்ணெய் கரைசலை தண்ணீரில் கலந்து காலை வேளையில் தெளிக்கவும்.',
+        fertilizerQ: 'தக்காளி பயிருக்கு எப்போது உரம் இட வேண்டும்?',
+        fertilizerA: 'நடவு செய்த 20 நாட்களுக்குப் பிறகு இயற்கை மண்புழு உரம் மற்றும் பொட்டாஷ் உரத்தை வேர்ப்பகுதியில் இட்டு நீர் பாய்ச்சவும்.',
+        marketQ: 'இன்றைய தக்காளி மற்றும் நெல் சந்தை விலை என்ன?',
+        marketA: 'இன்றைய உழவர் சந்தையில் தக்காளி கிலோ 28 ரூபாய்க்கும், சன்ன ரக நெல் குவிண்டால் 2,350 ரூபாய்க்கும் விற்பனையாகிறது.'
+      },
+      'hi-IN': {
+        prompt: 'बोलने के लिए माइक दबाएं (Tap & Speak)',
+        status: 'मौसम, फसल रोग, खाद या मंडी भाव के बारे में पूछें',
+        weatherQ: 'आज का मौसम कैसा रहेगा?',
+        weatherA: 'आज आपके क्षेत्र में तापमान 31 डिग्री रहेगा। शाम को हल्की बारिश की संभावना है, इसलिए आज सिंचाई न करें।',
+        diseaseQ: 'धान की पत्तियों पर पीले धब्बे हैं, क्या उपाय करें?',
+        diseaseA: 'यह पत्ती धब्बा रोग हो सकता है। प्रति लीटर पानी में 2 मिली नीम का तेल मिलाकर सुबह के समय छिड़काव करें।',
+        fertilizerQ: 'टमाटर की फसल में खाद कब डालें?',
+        fertilizerA: 'रोपाई के 20 दिन बाद जैविक खाद और पोटाश जड़ों के पास डालकर हल्की सिंचाई करें।',
+        marketQ: 'आज का टमाटर और धान का मंडी भाव क्या है?',
+        marketA: 'आज नजदीकी मंडी में टमाटर 28 रुपये प्रति किलो और धान 2,350 रुपये प्रति क्विंटल बिक रहा है।'
+      },
+      'te-IN': {
+        prompt: 'మాట్లాడటానికి మైక్ నొక్కండి (Tap & Speak)',
+        status: 'వాతావరణం, పంట తెగుళ్లు, ఎరువులు లేదా మార్కెట్ ధరల గురించి అడగండి',
+        weatherQ: 'ఈరోజు వాతావరణం ఎలా ఉంటుంది?',
+        weatherA: 'ఈరోజు మీ ప్రాంతంలో 31 డిగ్రీల ఉష్ణోగ్రత ఉంటుంది. సాయంత్రం తేలికపాటి వర్షం కురిసే అవకాశం ఉంది.',
+        diseaseQ: 'వరి ఆకులపై పసుపు మచ్చలు ఉన్నాయి, ఏమి చేయాలి?',
+        diseaseA: 'ఇది ఆకు మచ్చ తెగులు కావచ్చు. లీటరు నీటికి 2 మిల్లీలీటర్ల వేప నూనె కలిపి ఉదయం పూట పిచికారీ చేయండి.',
+        fertilizerQ: 'టమోటా పంటకు ఎరువులు ఎప్పుడు వేయాలి?',
+        fertilizerA: 'నాటిన 20 రోజుల తర్వాత సేంద్రియ ఎరువు మరియు పొటాష్ వేసి నీరు పెట్టండి.',
+        marketQ: 'ఈరోజు టమోటా మరియు వరి మార్కెట్ ధర ఎంత?',
+        marketA: 'ఈరోజు మార్కెట్లో టమోటా కిలో 28 రూపాయలు, వరి క్వింటాల్ 2,350 రూపాయలకు అమ్ముడవుతోంది.'
+      },
+      'kn-IN': {
+        prompt: 'ಮಾತನಾಡಲು ಮೈಕ್ ಒತ್ತಿರಿ (Tap & Speak)',
+        status: 'ಹವಾಮಾನ, ಬೆಳೆ ರೋಗ, ಗೊಬ್ಬರ ಅಥವಾ ಮಾರುಕಟ್ಟೆ ಬೆಲೆ ಕೇಳಿ',
+        weatherQ: 'ಇಂದಿನ ಹವಾಮಾನ ಹೇಗಿದೆ?',
+        weatherA: 'ಇಂದು ನಿಮ್ಮ ಪ್ರದೇಶದಲ್ಲಿ 31 ಡಿಗ್ರಿ ತಾಪಮಾನ ಇರುತ್ತದೆ. ಸಂಜೆ ಸಾಧಾರಣ ಮಳೆಯಾಗುವ ಸಾಧ್ಯತೆ ಇದೆ.',
+        diseaseQ: 'ಭತ್ತದ ಎಲೆಗಳ ಮೇಲೆ ಹಳದಿ ಚುಕ್ಕೆಗಳಿವೆ, ಏನು ಮಾಡಬೇಕು?',
+        diseaseA: 'ಇದು ಎಲೆ ಚುಕ್ಕೆ ರೋಗವಾಗಿರಬಹುದು. ಪ್ರತಿ ಲೀಟರ್ ನೀರಿಗೆ 2 ಮಿಲಿ ಬೇವಿನ ಎಣ್ಣೆ ಬೆರೆಸಿ ಬೆಳಿಗ್ಗೆ ಸಿಂಪಡಿಸಿ.',
+        fertilizerQ: 'ಟೊಮೆಟೊ ಬೆಳೆಗೆ ಗೊಬ್ಬರ ಯಾವಾಗ ಹಾಕಬೇಕು?',
+        fertilizerA: 'ನಾಟಿ ಮಾಡಿದ 20 ದಿನಗಳ ನಂತರ ಸಾವಯವ ಗೊಬ್ಬರ ಮತ್ತು ಪೊಟ್ಯಾಶ್ ಹಾಕಿ ನೀರು ಹಾಯಿಸಿ.',
+        marketQ: 'ಇಂದಿನ ಟೊಮೆಟೊ ಮತ್ತು ಭತ್ತದ ಮಾರುಕಟ್ಟೆ ಬೆಲೆ ಎಷ್ಟು?',
+        marketA: 'ಇಂದು ಮಾರುಕಟ್ಟೆಯಲ್ಲಿ ಟೊಮೆಟೊ ಕೆಜಿಗೆ 28 ರೂಪಾಯಿ ಮತ್ತು ಭತ್ತ ಕ್ವಿಂಟಾಲ್‌ಗೆ 2,350 ರೂಪಾಯಿಗೆ ಮಾರಾಟವಾಗುತ್ತಿದೆ.'
+      }
+    };
+
+    function setLang(lang, btn) {
+      currentLang = lang;
+      document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('promptLabel').innerText = data[lang].prompt;
+      document.getElementById('statusText').innerText = data[lang].status;
+    }
+
+    function showResult(question, answer) {
+      const card = document.getElementById('responseCard');
+      document.getElementById('userQueryText').innerText = '🗣️ "' + question + '"';
+      document.getElementById('botAnswerText').innerText = answer;
+      card.classList.add('visible');
+      lastAnswer = answer;
+      speakText(answer);
+    }
+
+    function triggerPreset(topic) {
+      const d = data[currentLang];
+      showResult(d[topic + 'Q'], d[topic + 'A']);
+    }
+
+    function speakText(text) {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = currentLang;
+        utterance.rate = 0.95;
+        window.speechSynthesis.speak(utterance);
+      }
+    }
+
+    function speakCurrentAnswer() {
+      if (lastAnswer) speakText(lastAnswer);
+    }
+
+    function toggleMic() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        triggerPreset('weather');
+        return;
+      }
+      const micBtn = document.getElementById('micBtn');
+      const status = document.getElementById('statusText');
+
+      if (isListening) return;
+
+      const recognition = new SpeechRecognition();
+      recognition.lang = currentLang;
+      recognition.interimResults = false;
+
+      recognition.onstart = () => {
+        isListening = true;
+        micBtn.classList.add('listening');
+        status.innerText = '🎙️ Listening... Speak your farming question now!';
+      };
+
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        const lower = transcript.toLowerCase();
+        const d = data[currentLang];
+        let reply = d.weatherA;
+        if (lower.includes('disease') || lower.includes('leaf') || lower.includes('நோய்') || lower.includes('இலை') || lower.includes('रोग') || lower.includes('తెగులు') || lower.includes('ರೋಗ')) {
+          reply = d.diseaseA;
+        } else if (lower.includes('fertilizer') || lower.includes('water') || lower.includes('உரம்') || lower.includes('खाद') || lower.includes('ఎరువు') || lower.includes('ಗೊಬ್ಬರ')) {
+          reply = d.fertilizerA;
+        } else if (lower.includes('price') || lower.includes('market') || lower.includes('mandi') || lower.includes('விலை') || lower.includes('சந்தை') || lower.includes('भाव') || lower.includes('ధర') || lower.includes('ಬೆಲೆ')) {
+          reply = d.marketA;
+        }
+        showResult(transcript, reply);
+      };
+
+      recognition.onerror = () => {
+        status.innerText = 'Could not hear clearly. Tap a topic card below or try again.';
+      };
+
+      recognition.onend = () => {
+        isListening = false;
+        micBtn.classList.remove('listening');
+        status.innerText = data[currentLang].status;
+      };
+
+      recognition.start();
+    }
+  </script>
+</body>
+</html>
